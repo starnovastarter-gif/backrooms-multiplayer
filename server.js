@@ -1,59 +1,76 @@
-
 const http = require("http");
 const WebSocket = require("ws");
 
 const PORT = process.env.PORT || 3000;
+const MAX_PLAYERS = 4;
+
 const server = http.createServer((req, res) => {
   res.writeHead(200, {
     "Content-Type": "text/plain; charset=utf-8"
   });
-  res.end("Backrooms V47 Server is running!");
+  res.end("Backrooms multiplayer server is running!");
 });
 
 const wss = new WebSocket.Server({ server });
 const rooms = new Map();
 
-function send(ws, data) {
-  if (ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify(data));
+function send(socket, data) {
+  if (socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(data));
   }
 }
 
-function sendRoom(room) {
+function playersOf(room) {
   const players = {};
-  for (const [id, p] of room.players) {
-    players[id] = p.state;
+
+  for (const [id, player] of room.players) {
+    players[id] = player.state;
   }
 
-  for (const p of room.players.values()) {
-    send(p.socket, { type: "players", players });
-    send(p.socket, { type: "sharedKeys", keys: room.keys });
+  return players;
+}
+
+function broadcast(room) {
+  const players = playersOf(room);
+
+  for (const player of room.players.values()) {
+    send(player.socket, {
+      type: "players",
+      players
+    });
+
+    send(player.socket, {
+      type: "sharedKeys",
+      keys: room.keys
+    });
   }
 }
 
-function removePlayer(ws) {
-  const code = ws.roomCode;
-  if (!code) return;
+function leaveRoom(socket) {
+  if (!socket.roomCode) return;
+
+  const code = socket.roomCode;
+  socket.roomCode = null;
 
   const room = rooms.get(code);
   if (!room) return;
 
-  room.players.delete(ws.id);
-  ws.roomCode = null;
+  room.players.delete(socket.id);
 
   if (room.players.size === 0) {
     rooms.delete(code);
   } else {
-    sendRoom(room);
+    broadcast(room);
   }
 }
 
-wss.on("connection", (ws) => {
-  ws.id = Math.random().toString(36).slice(2, 10);
-  ws.roomCode = null;
+wss.on("connection", socket => {
+  socket.id = Math.random().toString(36).slice(2, 10);
+  socket.roomCode = null;
 
-  ws.on("message", (raw) => {
+  socket.on("message", raw => {
     let msg;
+
     try {
       msg = JSON.parse(raw.toString());
     } catch {
@@ -61,71 +78,93 @@ wss.on("connection", (ws) => {
     }
 
     if (msg.type === "create" || msg.type === "join") {
-      if (ws.roomCode) return;
+      if (socket.roomCode) return;
 
       let code = String(msg.code || "").trim();
+      let room;
 
       if (msg.type === "create") {
         do {
-          code = String(Math.floor(1000 + Math.random() * 9000));
+          code = String(
+            Math.floor(1000 + Math.random() * 9000)
+          );
         } while (rooms.has(code));
 
-        rooms.set(code, {
+        room = {
           players: new Map(),
           keys: [false, false, false]
-        });
+        };
+
+        rooms.set(code, room);
+      } else {
+        room = rooms.get(code);
       }
 
-      const room = rooms.get(code);
-
       if (!room) {
-        return send(ws, {
+        send(socket, {
           type: "error",
           message: "Bunday xona topilmadi."
         });
+        return;
       }
 
-      if (room.players.size >= 4) {
-        return send(ws, {
+      if (room.players.size >= MAX_PLAYERS) {
+        send(socket, {
           type: "error",
-          message: "Xona to‘la!"
+          message: "Xona to‘la (maksimum 4 o‘yinchi)."
         });
+        return;
       }
 
-      const player = {
-        id: ws.id,
-        name: String(msg.name || "Player").slice(0, 16),
+      const name = String(msg.name || "Player")
+        .replace(/[<>]/g, "")
+        .trim()
+        .slice(0, 16) || "Player";
+
+      const avatar =
+        typeof msg.avatar === "string" &&
+        msg.avatar.startsWith("data:image/") &&
+        msg.avatar.length <= 180000
+          ? msg.avatar
+          : "";
+
+      const state = {
+        id: socket.id,
+        name,
+        avatar,
         x: 1.5,
         y: 1.5,
         a: 0
       };
 
-      ws.roomCode = code;
-      room.players.set(ws.id, {
-        socket: ws,
-        state: player
+      socket.roomCode = code;
+
+      room.players.set(socket.id, {
+        socket,
+        state
       });
 
-      send(ws, {
+      send(socket, {
         type: "joined",
         code,
-        id: ws.id,
+        id: socket.id,
         host: room.players.size === 1,
-        players: Object.fromEntries(
-          [...room.players].map(([id, p]) => [id, p.state])
-        )
+        players: playersOf(room)
       });
 
-      sendRoom(room);
+      broadcast(room);
       return;
     }
 
-    const room = rooms.get(ws.roomCode);
+    const room = socket.roomCode
+      ? rooms.get(socket.roomCode)
+      : null;
+
     if (!room) return;
 
     if (msg.type === "state") {
-      const p = room.players.get(ws.id);
-      if (!p) return;
+      const player = room.players.get(socket.id);
+      if (!player) return;
 
       const x = Number(msg.x);
       const y = Number(msg.y);
@@ -134,27 +173,42 @@ wss.on("connection", (ws) => {
       if (
         Number.isFinite(x) &&
         Number.isFinite(y) &&
-        Number.isFinite(a)
+        Number.isFinite(a) &&
+        x >= 0 && x < 10000 &&
+        y >= 0 && y < 10000
       ) {
-        p.state.x = x;
-        p.state.y = y;
-        p.state.a = a;
+        player.state.x = x;
+        player.state.y = y;
+        player.state.a = a;
+      }
+
+      if (typeof msg.name === "string") {
+        player.state.name = msg.name
+          .replace(/[<>]/g, "")
+          .trim()
+          .slice(0, 16) || "Player";
       }
 
       if (Array.isArray(msg.keys)) {
         room.keys = room.keys.map(
-          (value, i) => value || Boolean(msg.keys[i])
+          (old, i) => old || Boolean(msg.keys[i])
         );
       }
 
-      sendRoom(room);
+      broadcast(room);
+    }
+
+    if (msg.type === "leave") {
+      leaveRoom(socket);
     }
   });
 
-  ws.on("close", () => removePlayer(ws));
-  ws.on("error", () => removePlayer(ws));
+  socket.on("close", () => leaveRoom(socket));
+  socket.on("error", () => leaveRoom(socket));
 });
 
 server.listen(PORT, () => {
-  console.log("Backrooms V47 running on " + PORT);
+  console.log(
+    `Backrooms avatar server listening on ${PORT}`
+  );
 });
