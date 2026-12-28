@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>BACKROOMS — V39</title>
+<style>
+:root{--gold:#d8c77d;--ink:#10100d;--panel:#171710}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080807;color:#f2e9c5;font-family:Arial,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%;background:#17160f}
+button{font-weight:800;letter-spacing:.5px;border:1px solid #e3d18a66;border-radius:12px;padding:14px 16px;background:linear-gradient(#e4d38e,#b6a45e);color:#17150c;width:100%;margin:6px 0;font-size:14px}
+button.dark{background:#29291f;color:#eee4b8;border-color:#8d845b}
+button:active{transform:scale(.98)}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#39351feF,#080806F7);z-index:20;padding:16px;pointer-events:auto}
+.panel{width:min(92vw,440px);max-height:92vh;overflow:auto;padding:26px 22px;border:1px solid #d7c77b77;border-radius:20px;background:linear-gradient(145deg,#202016f7,#10100cf7);box-shadow:0 20px 80px #000;text-align:center}
+.logo{font-size:clamp(31px,8vw,49px);letter-spacing:5px;color:#e6d78f;margin:0;text-shadow:0 2px 20px #bba85b55}
+.sublogo{font-size:11px;letter-spacing:5px;color:#9d9366;margin:6px 0 20px}
+.desc{font-size:13px;line-height:1.55;color:#bdb69a;margin:12px 0 20px}
+.mini{font-size:11px;color:#89836c;line-height:1.45}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3}
+#status{position:absolute;left:12px;top:12px;background:#0a0a08bb;border:1px solid #e2d38a44;border-radius:10px;padding:9px 12px;font-size:12px;letter-spacing:1px}
+#menuBtn{position:absolute;right:12px;top:10px;width:44px;height:42px;padding:0;pointer-events:auto;background:#111d;color:#f5e9b2;font-size:22px}
+#tools{position:absolute;right:13px;top:64px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+.tool{width:48px;height:46px;padding:0;margin:0;background:#111d;color:#f6e9ad;font-size:19px}
+#joy{position:fixed;left:20px;bottom:22px;width:124px;height:124px;border-radius:50%;border:2px solid #ffffff42;background:#ffffff14;z-index:12;touch-action:none;pointer-events:auto}
+#stick{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:#d6c477bb;border:2px solid #fff0b8;box-shadow:0 3px 15px #0008;pointer-events:none}
+#look{position:fixed;right:14px;bottom:25px;background:#09090699;color:#d5cfb2;border:1px solid #ffffff22;border-radius:9px;padding:9px;font-size:10px;pointer-events:none}
+#pause,#lobby,#end{display:none}
+.roomcode{font-size:27px;letter-spacing:6px;color:#f2df91;background:#090906;padding:14px;border-radius:10px;margin:12px 0}
+.field{width:100%;padding:13px;border-radius:10px;border:1px solid #8f8357;background:#090906;color:#f5e9b2;font-size:17px;text-align:center;letter-spacing:3px;margin:7px 0}
+#cross{position:fixed;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#fff9;box-shadow:0 0 5px #000;pointer-events:none}\n#netStatus{position:fixed;left:12px;top:54px;background:#080807cc;border:1px solid #e2d38a44;border-radius:8px;padding:6px 9px;font-size:10px;color:#e6d78f;z-index:4;pointer-events:none;display:none}
+@media(min-width:800px){#joy{opacity:.6}#look{right:24px}}
+</style></head>
+<body>
+<canvas id="view"></canvas>
+<div id="netStatus">OFFLINE</div><div id="hud">
+ <div id="status">KEYS <b id="keyCount">0</b> / 3</div>
+ <button id="menuBtn">☰</button>
+ <div id="tools"><button class="tool" id="flashBtn">🔦</button><button class="tool" id="mapBtn">▦</button></div>
+ <div id="joy"><div id="stick"></div></div>
+ <div id="look">O‘NG TOMONNI SURIB QARANG</div><div id="cross"></div>
+</div>
+<div class="overlay" id="menu"><div class="panel">
+ <h1 class="logo">BACKROOMS</h1><div class="sublogo">V39 • LOST LEVEL</div>
+ <p class="desc">Sariq devorlar orasidagi cheksizdek tuyulgan yo‘laklar. 3 ta kalitni top. Chiqish eshigini och. Orqangga tez-tez qarab tur...</p>
+ <button id="soloBtn">PLAY SOLO</button><button class="dark" id="multiBtn">MULTIPLAYER</button>
+ <div class="mini">FIRST PERSON • MOBILE CONTROLS • FLASHLIGHT • MINIMAP</div>
+</div></div>
+<div class="overlay" id="lobby"><div class="panel">
+ <h1 class="logo" style="font-size:30px">MULTIPLAYER</h1><div class="sublogo">ROOM LOBBY</div>
+ <p class="desc">Xona kodi orqali do‘stlaringni taklif qilish oynasi.</p>
+ <div class="roomcode" id="roomCode">----</div>
+ <button id="createRoom">CREATE ROOM</button>
+ <input class="field" id="joinCode" maxlength="4" placeholder="ROOM CODE">
+ <button class="dark" id="joinRoom">JOIN ROOM</button>
+ <p class="mini" id="lobbyNote">Internet multiplayer uchun server manzili kerak. Server manzilini koddagi SERVER_URL qatoriga yozing.</p>
+ <button class="dark" id="lobbyBack">BACK</button>
+</div></div>
+<div class="overlay" id="pause"><div class="panel">
+ <h1 class="logo" style="font-size:34px">PAUSED</h1><p class="desc">O‘yin to‘xtatildi.</p>
+ <button id="resumeBtn">RESUME</button><button class="dark" id="restartBtn">RESTART</button><button class="dark" id="pauseHome">MAIN MENU</button>
+</div></div>
+<div class="overlay" id="end"><div class="panel"><h1 class="logo" id="endTitle">ESCAPED</h1><p class="desc" id="endDesc">Sen chiqish yo‘lini topding.</p><button id="againBtn">PLAY AGAIN</button><button class="dark" id="endHome">MAIN MENU</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+let W=0,H=0,dpr=1,active=false,paused=false,flash=true,mapOn=false,px=1.5,py=1.5,angle=0,mx=0,my=0,last=0,keys=0,shake=0;
+const maze=[
+"111111111111111",
+"100000000000001",
+"101110111011101",
+"100010001000001",
+"111010101011101",
+"100000100000001",
+"101110111010101",
+"100000001000001",
+"101011101110101",
+"100010000000001",
+"101110111011101",
+"100000000000001",
+"111011101110101",
+"100000000000001",
+"111111111111111"
+].map(r=>r.split('').map(Number));
+const keyPos=[{x:5.5,y:1.5},{x:12.5,y:7.5},{x:8.5,y:13.5}],exit={x:13.5,y:13.5},taken=[false,false,false];
+// ONLINE MULTIPLAYER: deploy server.js, then replace SERVER_URL with its wss:// address.
+const SERVER_URL = "wss://YOUR-SERVER-ADDRESS.onrender.com";
+let socket=null, room="", playerId="", online=false, otherPlayers={}, netTimer=0, isHost=false;
+function netLabel(s){const el=document.getElementById('netStatus');el.textContent=s;el.style.display=online?'block':'none'}
+function sendNet(data){if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify(data))}
+function connectRoom(code,create){
+  if(!/^wss?:\/\//.test(SERVER_URL)||SERVER_URL.includes("YOUR-SERVER-ADDRESS")){
+    document.getElementById('lobbyNote').textContent='Server hali joylanmagan. README faylidagi serverni bepul joylang va SERVER_URL qatoriga manzilini yozing.';return;
+  }
+  document.getElementById('lobbyNote').textContent='Serverga ulanmoqda...';
+  try{socket=new WebSocket(SERVER_URL)}catch(e){document.getElementById('lobbyNote').textContent='Server manzili xato.';return}
+  socket.onopen=()=>sendNet({type:create?'create':'join',code:create?'':code});
+  socket.onmessage=(ev)=>{
+    let m;try{m=JSON.parse(ev.data)}catch(e){return}
+    if(m.type==='joined'){
+      room=m.code;playerId=m.id;online=true;isHost=!!m.host;otherPlayers=m.players||{};
+      document.getElementById('roomCode').textContent=room;
+      document.getElementById('lobbyNote').textContent='Ulandi! Do‘stlaringiz shu kod bilan qo‘shilsin. O‘yin boshlanmoqda...';
+      netLabel('ONLINE • ROOM '+room);
+      reset();sendNet({type:'state',x:px,y:py,a:angle,keys:taken});
+    } else if(m.type==='error'){
+      document.getElementById('lobbyNote').textContent=m.message||'Xonaga ulanib bo‘lmadi.';
+      if(socket){socket.close();socket=null}
+    } else if(m.type==='players'){otherPlayers=m.players||{}}
+    else if(m.type==='sharedKeys'&&Array.isArray(m.keys)){
+      m.keys.forEach((v,i)=>{if(v&&!taken[i]){taken[i]=true;keys++}});
+      document.getElementById('keyCount').textContent=keys;
+    } else if(m.type==='roomClosed'){
+      online=false;otherPlayers={};netLabel('OFFLINE');
+      document.getElementById('lobbyNote').textContent='Xona yopildi.';
+    }
+  };
+  socket.onerror=()=>{document.getElementById('lobbyNote').textContent='Serverga ulanib bo‘lmadi. Server ishga tushganini tekshiring.'};
+  socket.onclose=()=>{online=false;otherPlayers={};netLabel('OFFLINE')};
+}
+function leaveRoom(){if(socket){sendNet({type:'leave'});socket.close();socket=null}online=false;otherPlayers={};room='';netLabel('OFFLINE')}
+function drawOtherPlayers(){
+  if(!online)return;
+  Object.values(otherPlayers).forEach(p=>{
+    if(!p||p.id===playerId)return;
+    let q=project(p.x,p.y);if(Math.abs(q.rel)>.95||q.dist<.25)return;
+    let h=Math.min(H*.42,H/(q.dist*1.65)), w=h*.38, y=H/2+h*.18;
+    ctx.fillStyle='#101820';ctx.fillRect(q.sx-w/2,y-h*.55,w,h*.55);
+    ctx.fillStyle='#c8a17a';ctx.beginPath();ctx.arc(q.sx,y-h*.68,w*.34,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f1df9b';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('PLAYER',q.sx,y-h*.78);
+  });
+}
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=canvas.width=Math.floor(innerWidth*dpr);H=canvas.height=Math.floor(innerHeight*dpr)}addEventListener('resize',resize);resize();
+function wall(x,y){let r=maze[Math.floor(y)];return !r||r[Math.floor(x)]!==0}
+function reset(){px=1.5;py=1.5;angle=0;keys=0;taken.fill(false);flash=true;mapOn=false;active=true;paused=false;document.getElementById('keyCount').textContent='0';hideAll();document.getElementById('hud').style.display='block'}
+function hideAll(){['menu','lobby','pause','end'].forEach(id=>document.getElementById(id).style.display='none')}
+function ray(a){let d=0;while(d<22){d+=.018;if(wall(px+Math.cos(a)*d,py+Math.sin(a)*d))break}return d}
+function drawWallColumn(i,n,fov){let a=angle+(i/n-.5)*fov,d=ray(a),correct=d*Math.cos(a-angle),height=Math.min(H*1.7,H/(correct*.76)),top=(H-height)/2;let hitX=px+Math.cos(a)*d,hitY=py+Math.sin(a)*d;let edge=Math.min(hitX%1,1-hitX%1,hitY%1,1-hitY%1);let shade=Math.max(24,194-correct*13);shade*=.82+Math.max(0,.18-edge*.35);let flicker=(Math.floor(hitX*4)%2===0)?.96:1;
+ctx.fillStyle=`rgb(${Math.floor(shade*flicker)},${Math.floor(shade*.89*flicker)},${Math.floor(shade*.57*flicker)})`;ctx.fillRect(i*2,top,2.5,height);
+ctx.fillStyle='rgba(25,22,12,.16)';ctx.fillRect(i*2,top,1,height)}
+function project(x,y){let dx=x-px,dy=y-py,dist=Math.hypot(dx,dy),rel=Math.atan2(dy,dx)-angle;while(rel>Math.PI)rel-=Math.PI*2;while(rel< -Math.PI)rel+=Math.PI*2;return {dist,rel,sx:W/2+Math.tan(rel)/(Math.tan(Math.PI/6))*W/2}}
+function drawSprite(x,y,type){let p=project(x,y);if(Math.abs(p.rel)>.9||p.dist<.25)return;let size=Math.min(H*.5,H/(p.dist*1.4));ctx.textAlign='center';ctx.font=`${Math.max(18,size*.55)}px Arial`;ctx.fillText(type==='key'?'🔑':'🚪',p.sx,H/2+size*.27);if(type==='exit'&&keys===3){ctx.fillStyle='#c9ffad';ctx.font='bold 12px Arial';ctx.fillText('EXIT OPEN',p.sx,H/2-size*.4)}}
+function drawHands(){let bob=Math.sin(performance.now()*.006+(Math.abs(mx)+Math.abs(my))*2)*H*.006;ctx.fillStyle='#242a30';ctx.beginPath();ctx.moveTo(W*.22,H);ctx.lineTo(W*.30,H*.88+bob);ctx.lineTo(W*.42,H*.91+bob);ctx.lineTo(W*.47,H);ctx.fill();ctx.beginPath();ctx.moveTo(W*.78,H);ctx.lineTo(W*.70,H*.88+bob);ctx.lineTo(W*.58,H*.91+bob);ctx.lineTo(W*.53,H);ctx.fill();ctx.fillStyle='#b58b68';ctx.beginPath();ctx.ellipse(W*.36,H*.91+bob,W*.045,H*.045,0,0,7);ctx.ellipse(W*.64,H*.91+bob,W*.045,H*.045,0,0,7);ctx.fill()}
+function drawMap(){let s=Math.min(W,H)*.19,ox=W-s-15,oy=70;ctx.fillStyle='#080807dd';ctx.fillRect(ox-6,oy-6,s+12,s+12);maze.forEach((r,j)=>r.forEach((v,i)=>{ctx.fillStyle=v?'#b9aa70':'#302e20';ctx.fillRect(ox+i*s/15,oy+j*s/15,s/15+.5,s/15+.5)}));ctx.fillStyle='#ff5146';ctx.beginPath();ctx.arc(ox+px*s/15,oy+py*s/15,Math.max(4,s*.025),0,7);ctx.fill();keyPos.forEach((p,i)=>{if(!taken[i]){ctx.fillStyle='#f5d64d';ctx.fillRect(ox+p.x*s/15-2,oy+p.y*s/15-2,4,4)}})}
+function render(){ctx.fillStyle='#77704b';ctx.fillRect(0,0,W,H/2);ctx.fillStyle='#292719';ctx.fillRect(0,H/2,W,H/2);let grad=ctx.createLinearGradient(0,H/2,0,H);grad.addColorStop(0,'#393522');grad.addColorStop(1,'#11110d');ctx.fillStyle=grad;ctx.fillRect(0,H/2,W,H/2);let n=Math.ceil(W/2),fov=Math.PI/3;for(let i=0;i<n;i++)drawWallColumn(i,n,fov);keyPos.forEach((p,i)=>{if(!taken[i])drawSprite(p.x,p.y,'key')});drawSprite(exit.x,exit.y,'exit');drawOtherPlayers();drawHands();if(flash){let light=ctx.createRadialGradient(W/2,H*.47,8,W/2,H*.47,H*.72);light.addColorStop(0,'rgba(255,245,195,.13)');light.addColorStop(.5,'rgba(0,0,0,.12)');light.addColorStop(1,'rgba(0,0,0,.78)');ctx.fillStyle=light;ctx.fillRect(0,0,W,H)}else{ctx.fillStyle='rgba(0,0,0,.78)';ctx.fillRect(0,0,W,H)}if(mapOn)drawMap()}
+function update(dt){if(!active||paused)return;let speed=2.35*dt,forward=-my,strafe=mx,len=Math.hypot(forward,strafe);if(len>1){forward/=len;strafe/=len}let dx=(Math.cos(angle)*forward+Math.cos(angle+Math.PI/2)*strafe)*speed,dy=(Math.sin(angle)*forward+Math.sin(angle+Math.PI/2)*strafe)*speed;let nx=px+dx,ny=py+dy;if(!wall(nx,py))px=nx;if(!wall(px,ny))py=ny;keyPos.forEach((p,i)=>{if(!taken[i]&&Math.hypot(px-p.x,py-p.y)<.48){taken[i]=true;keys++;document.getElementById('keyCount').textContent=keys}});if(Math.hypot(px-exit.x,py-exit.y)<.65){if(keys===3)finish(true);else document.getElementById('keyCount').textContent=keys+' / 3 • KEYS NEEDED'}}
+function finish(win){active=false;document.getElementById('endTitle').textContent=win?'YOU ESCAPED':'GAME OVER';document.getElementById('endDesc').textContent=win?'Sen Backrooms’dan chiqding!':'Yana bir bor urinib ko‘r.';document.getElementById('end').style.display='flex'}
+function loop(t){let dt=Math.min(.045,(t-last)/1000||0);last=t;update(dt);if(online&&t-netTimer>80){netTimer=t;sendNet({type:'state',x:px,y:py,a:angle,keys:taken})}render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+document.getElementById('soloBtn').onclick=reset;document.getElementById('multiBtn').addEventListener('click',()=>{active=false;paused=false;document.getElementById('menu').style.display='none';document.getElementById('pause').style.display='none';document.getElementById('end').style.display='none';document.getElementById('lobby').style.display='flex'});
+document.getElementById('createRoom').onclick=()=>{document.getElementById('roomCode').textContent='....';connectRoom('',true)};
+document.getElementById('joinRoom').onclick=()=>{let v=document.getElementById('joinCode').value.trim();if(/^\\d{4}$/.test(v))connectRoom(v,false);else document.getElementById('lobbyNote').textContent='4 xonali xona kodini kiriting.'};
+document.getElementById('lobbyBack').onclick=()=>{leaveRoom();document.getElementById('lobby').style.display='none';document.getElementById('menu').style.display='flex'};
+document.getElementById('menuBtn').onclick=()=>{if(active){paused=true;document.getElementById('pause').style.display='flex'}};
+document.getElementById('resumeBtn').onclick=()=>{paused=false;document.getElementById('pause').style.display='none'};
+document.getElementById('restartBtn').onclick=reset;document.getElementById('pauseHome').onclick=()=>{active=false;leaveRoom();hideAll();document.getElementById('menu').style.display='flex'};
+document.getElementById('againBtn').onclick=reset;document.getElementById('endHome').onclick=()=>{leaveRoom();hideAll();document.getElementById('menu').style.display='flex'};
+document.getElementById('flashBtn').onclick=()=>flash=!flash;document.getElementById('mapBtn').onclick=()=>mapOn=!mapOn;
+let joy=document.getElementById('joy'),stick=document.getElementById('stick'),joyId=null;
+function joyMove(e){let r=joy.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.hypot(dx,dy),v=Math.min(38,l);mx=l?dx/l*v/38:0;my=l?dy/l*v/38:0;stick.style.transform=`translate(${l?dx/l*v:0}px,${l?dy/l*v:0}px)`}
+joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);joyMove(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e)});function joyEnd(){joyId=null;mx=my=0;stick.style.transform=''}joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+let lookId=null,lastX=0;canvas.addEventListener('pointerdown',e=>{if(e.clientX>innerWidth*.42&&e.clientY>55){lookId=e.pointerId;lastX=e.clientX;canvas.setPointerCapture(lookId)}});canvas.addEventListener('pointermove',e=>{if(e.pointerId===lookId){angle+=(e.clientX-lastX)*.006;lastX=e.clientX}});canvas.addEventListener('pointerup',()=>lookId=null);canvas.addEventListener('pointercancel',()=>lookId=null);
+addEventListener('keydown',e=>{if(e.key==='w'||e.key==='ArrowUp')my=-1;if(e.key==='s'||e.key==='ArrowDown')my=1;if(e.key==='a'||e.key==='ArrowLeft')mx=-1;if(e.key==='d'||e.key==='ArrowRight')mx=1;if(e.key==='f')flash=!flash});addEventListener('keyup',e=>{if('ws'.includes(e.key)||e.key.startsWith('Arrow'))my=0;if('ad'.includes(e.key))mx=0});
+hideAll();document.getElementById('menu').style.display='flex';
+})();
+</script></body></html>
